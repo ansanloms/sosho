@@ -1,17 +1,60 @@
 #include "sosho_R.dtsi"
 
+/* === トラックボール(R ローカル, PMW3610) === */
 &spi1 { status = "okay"; };
 &trackball { status = "okay"; };
 &trackball_listener {
-	status = "okay";
-	input-processors = <&zip_xy_transform (INPUT_TRANSFORM_X_INVERT | INPUT_TRANSFORM_Y_INVERT)>;
+    status = "okay";
+    /*
+     * 1) zip_xy_transform: カーソルの X/Y を反転(取り付け向きの補正)。
+     * 2) zip_temp_layer 3 750: トラックボールを動かすと MOUSE レイヤー(index 3)を
+     *    750ms の間だけ自動で有効化する(オートマウスレイヤー = AML)。
+     */
+    input-processors =
+        <&zip_xy_transform (INPUT_TRANSFORM_X_INVERT | INPUT_TRANSFORM_Y_INVERT)>,
+        <&zip_temp_layer 3 750>;
+
+    /*
+     * SCROLL レイヤー(index 4)を保持している間だけ、トラックボールの移動を
+     * 縦横スクロールへ変換する。process-next を付けていないので、このレイヤーでは
+     * 上の base 設定ではなくここの input-processors が使われる(置換)。
+     *   1) zip_xy_transform: X のみ反転。Y はカーソルと逆に「反転しない」。
+     *      これでボールが手前に転がる(指を上から下へ)とスクロールが下向きになる。
+     *   2) zip_xy_to_scroll_mapper: X/Y の移動をホイール(縦/横)へ付け替える。
+     *   3) zip_scroll_scaler 1 14: ホイール量を 1/14 に分周(生の動きは速すぎるため)。
+     *      数字を大きくするとスクロールが遅くなる。実機で要調整。
+     */
+    scroll_layer {
+        layers = <4>;
+        input-processors =
+            <&zip_xy_transform (INPUT_TRANSFORM_X_INVERT)>,
+            <&zip_xy_to_scroll_mapper>,
+            <&zip_scroll_scaler 1 14>;
+    };
 };
 
+/* === トラックパッド(L から split 経由で受信) === */
 &glidepoint_split { status = "okay"; };
 &glidepoint_split_listener {
     status = "okay";
-/* input-processors = <&zip_xy_scaler 2 1>; */
+    /* トラックパッドを動かしても同じく MOUSE レイヤーを自動有効化する。 */
+    input-processors = <&zip_temp_layer 3 750>;
 };
 
-&trackball_split { status = "okay"; };
-&trackball_split_listener { status = "okay"; };
+/* AML(zip_temp_layer)の共通設定。 */
+&zip_temp_layer {
+    /* 直前のキー入力から 200ms 以内はレイヤーを切り替えない(タイプ中の誤爆防止)。 */
+    require-prior-idle-ms = <200>;
+    /*
+     * MOUSE レイヤーを解除しないキー位置。
+     * 12=LCtrl 19=J(MB1) 20=K(MB2) 21=L(mo SCROLL) 24=LShift 31=M(MB4) 32=,(MB5)
+     */
+    excluded-positions = <12 19 20 21 24 31 32>;
+};
+
+/*
+ * この組み合わせ(R=トラックボール / L=トラックパッド)では、
+ * peripheral 側のトラックボールは存在しないので split は無効化する。
+ */
+&trackball_split { status = "disabled"; };
+&trackball_split_listener { status = "disabled"; };

@@ -1,117 +1,137 @@
-//スクロール量の調整(デフォルト150)
-#define ZMK_POINTING_DEFAULT_SCRL_VAL 150
+/*
+ * 双掌(so-sho) キーマップ
+ *
+ * ansanloms/zmk-config-SeaSide44 のレイヤー構成を双掌(44キー)へ複製したもの。
+ * 主な機能:
+ *   - オートマウスレイヤー(AML): トラックボール / トラックパッドを動かすと
+ *     自動で MOUSE レイヤーが一時的に有効になる(設定は overlay 側)。
+ *   - SCROLL レイヤー: 保持中はトラックボールがスクロールになる。
+ *   - QMK 風 quick-tap 付きの hold-tap(lt_spc)。
+ *   - 右エンコーダ = 縦スクロール / 左エンコーダ = 横スクロール。
+ *
+ * キーマップの編集方法は docs/ のガイドを参照。
+ */
+
+// エンコーダ/マウススクロールの 1 ステップあたりの量(デフォルト 10)。
+// 値を大きくするとスクロールが速くなる。
+#define ZMK_POINTING_DEFAULT_SCRL_VAL 20
 
 #include <behaviors.dtsi>
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/pointing.h>
-#include <dt-bindings/zmk/outputs.h>
+#include <input/processors.dtsi>
+
+// レイヤー番号の別名。
+#define NUM 1
+#define SYMBOL 2
+#define MOUSE 3
+#define SCROLL 4
+#define CONFIG 5
+
+// hold-tap 共通の設定(QMK の quick tap 相当)。
+&mt {
+    flavor = "balanced";
+    quick-tap-ms = <300>;
+};
+
+&lt {
+    flavor = "balanced";
+    quick-tap-ms = <300>;
+};
+
+// マウスボタン入力にも AML を適用し、クリック中はマウスレイヤーを維持する。
+&mkp_input_listener {
+    input-processors = <&zip_temp_layer MOUSE 750>;
+};
 
 / {
-	behaviors {
-		//エンコーダにスクロールを割り当てるためのビヘイビア
-		msc_ec_l: sensor_rotation_scroll_L {
-	        compatible = "zmk,behavior-sensor-rotate-var";
-            #sensor-binding-cells = <2>;
-            bindings = <&msc>, <&msc>;
-			tap-ms = <20>;
+    behaviors {
+        // 押しっぱなしでレイヤー、単押しでキー。quick-tap で連続入力に強くする。
+        lt_spc: layer_tap_space {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            // hold-preferred: スペースを押しながら別キーを押した瞬間にレイヤー(NUM)へ
+            // 切り替わる。tap-preferred はタイムアウトまでレイヤーが出ず
+            // 「スペース押下で切り替わらない」と感じるため変更した。
+            flavor = "hold-preferred";
+            tapping-term-ms = <200>;
+            quick-tap-ms = <175>;
+            bindings = <&mo>, <&kp>;
         };
-		msc_ec_r: sensor_rotation_scroll_R {
-	        compatible = "zmk,behavior-sensor-rotate-var";
-            #sensor-binding-cells = <2>;
-            bindings = <&msc>, <&msc>;
-			tap-ms = <20>;
-        };
-	};
-};
+    };
 
-//スクロールの調整
-&msc {
-    time-to-max-speed-ms = <0>;   // 即座に最大速度（加速なし）
-    acceleration-exponent = <0>;   // 加速なし
-};
-/{
     combos {
         compatible = "zmk,combos";
-        prioritize-longer-keys;
-		//左クリックのコンボ 19 J 20 K
-	    combo_LCLK {
-            timeout-ms = <50>;
-            key-positions = <19 20>;
-            bindings = <&mkp LCLK>;
+        // SeaSide44 同様、クリックは MOUSE レイヤー(AML で自動有効)に集約しているため
+        // クリック用コンボは置いていない。必要ならここに追加する。
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        // sensors = <&left_encoder &right_encoder> の順。
+        // 1 個目=左エンコーダ=ズーム(Ctrl +/-) / 2 個目=右エンコーダ=音量。
+
+        default_layer {
+            bindings = <
+&kp TAB    &kp Q  &kp W  &kp E  &kp R  &kp T            &kp Y      &kp U      &kp I      &kp O    &kp P     &kp MINUS
+&kp LCTRL  &kp A  &kp S  &kp D  &kp F  &kp G            &kp H      &kp J      &kp K      &kp L    &kp SEMI  &kp ENTER
+&kp LSHFT  &kp Z  &kp X  &kp C  &kp V  &kp B            &kp N      &kp M      &kp COMMA  &kp DOT  &kp FSLH  &kp RSHFT
+&kp LGUI  &kp LALT  &lt_spc NUM SPACE  &mo CONFIG   &trans     &mo SYMBOL &trans            &trans
+            >;
+            sensor-bindings = <&inc_dec_kp LC(EQUAL) LC(MINUS) &inc_dec_kp C_VOL_DN C_VOL_UP>;
         };
 
-		//右クリックのコンボ 20 K 21 L
-        combo_RCLK {
-            timeout-ms = <50>;
-            key-positions = <20 21>;
-            bindings = <&mkp RCLK>;
+        NUM {
+            bindings = <
+&kp ESC    &kp N1  &kp N2  &kp N3  &kp N4  &kp N5        &kp N6   &kp N7    &kp N8    &kp N9    &kp N0    &kp BSPC
+&trans     &trans  &trans  &trans  &trans  &trans        &trans   &kp EQUAL &kp BSLH  &kp GRAVE &kp SQT   &kp DEL
+&trans     &trans  &trans  &trans  &trans  &trans        &trans   &kp LBKT  &kp RBKT  &trans    &trans    &trans
+&trans     &trans          &trans  &trans                &trans   &trans              &trans   &trans
+            >;
+            sensor-bindings = <&inc_dec_kp LC(EQUAL) LC(MINUS) &inc_dec_kp C_VOL_DN C_VOL_UP>;
         };
 
-		//ホイールクリックのコンボ 19 J 21 L
-	    combo_MCLK {
-            timeout-ms = <90>;
-            key-positions = <19 21>;
-            bindings = <&mkp MCLK>;
+        SYMBOL {
+            bindings = <
+&kp ESC    &kp F1   &kp F2   &kp F3   &kp F4   &kp F5     &kp LANG2 &kp LANG1 &trans    &trans    &trans    &kp BSPC
+&trans     &kp F6   &kp F7   &kp F8   &kp F9   &kp F10    &kp LEFT  &kp DOWN  &kp UP    &kp RIGHT &trans    &trans
+&trans     &kp F11  &kp F12  &kp F13  &kp F14  &kp F15    &trans    &trans    &trans    &trans    &trans    &trans
+&trans     &trans            &trans   &trans              &trans    &trans              &trans   &trans
+            >;
+            // SYMBOL 保持中は左ノブ = 仮想デスクトップ切替(Win+Ctrl+左右)。右ノブは音量のまま。
+            sensor-bindings = <&inc_dec_kp LG(LC(LEFT)) LG(LC(RIGHT)) &inc_dec_kp C_VOL_DN C_VOL_UP>;
         };
 
-		//作ったけど消した。ポインティングデバイスをスクロールにしたい人向け
-		//31 M 32 ,
-		combo_SCROLL {
-            timeout-ms = <50>;
-            key-positions = <31 32>;
-            bindings = <&mo 4>;
+        MOUSE {
+            bindings = <
+&kp ESC    &trans   &trans   &trans   &trans   &trans     &trans    &trans    &trans       &trans    &trans    &trans
+&trans     &trans   &trans   &trans   &trans   &trans     &trans    &mkp MB1  &mkp MB2     &mo SCROLL &trans   &trans
+&trans     &trans   &trans   &trans   &trans   &trans     &trans    &mkp MB4  &mkp MB5     &trans    &trans    &trans
+&trans     &trans            &trans   &trans              &trans    &trans              &trans   &trans
+            >;
+            sensor-bindings = <&inc_dec_kp LC(EQUAL) LC(MINUS) &inc_dec_kp C_VOL_DN C_VOL_UP>;
+        };
+
+        SCROLL {
+            bindings = <
+&kp ESC    &trans   &trans   &trans   &trans   &trans     &trans    &trans    &trans       &trans    &trans    &trans
+&trans     &trans   &trans   &trans   &trans   &trans     &trans    &mkp MB1  &mkp MB2     &mo SCROLL &trans   &trans
+&trans     &trans   &trans   &trans   &trans   &trans     &trans    &mkp MB4  &mkp MB5     &trans    &trans    &trans
+&trans     &trans            &trans   &trans              &trans    &trans              &trans   &trans
+            >;
+            sensor-bindings = <&inc_dec_kp LC(EQUAL) LC(MINUS) &inc_dec_kp C_VOL_DN C_VOL_UP>;
+        };
+
+        CONFIG {
+            bindings = <
+&kp C_AL_LOCK &bt BT_SEL 0 &bt BT_SEL 1 &bt BT_SEL 2 &bt BT_SEL 3 &bt BT_SEL 4   &trans &trans &kp C_MUTE &kp C_VOL_DN &kp C_VOL_UP &trans
+&trans        &bt BT_CLR   &trans       &trans       &trans       &trans         &trans &trans &trans     &trans       &trans       &trans
+&trans        &trans       &trans       &trans       &trans       &trans         &trans &trans &trans     &trans       &trans       &trans
+&trans        &trans                    &trans       &trans                      &trans &trans            &trans   &trans
+            >;
+            sensor-bindings = <&inc_dec_kp LC(EQUAL) LC(MINUS) &inc_dec_kp C_VOL_DN C_VOL_UP>;
         };
     };
-};
-
-/{
-keymap {
-    compatible = "zmk,keymap";
-
-    default_layer {
-        bindings = <
-            &kp TAB    &kp Q   &kp W  &kp E  &kp R  &kp T      &kp Y  &kp U  &kp I      &kp O    &kp P     &kp BSPC
-            &kp LCTRL  &kp A   &kp S  &kp D  &kp F  &kp G      &kp H  &kp J  &kp K      &kp L    &kp SQT   &kp ENTER
-            &kp LSHFT  &kp Z   &kp X  &kp C  &kp V  &kp B      &kp N  &kp M  &kp COMMA  &kp DOT  &kp SLASH &kp LSHFT
-            &kp ESC    &kp LALT              &mo 2  &kp SPACE  &mo 1  &kp LA(GRAVE)              &mo 3     &kp LGUI
-        >;
-		//&msc_ec_lとrは、上のビヘイビアで作ったもの。
-        sensor-bindings = <&msc_ec_l SCRL_LEFT SCRL_RIGHT &msc_ec_r SCRL_UP SCRL_DOWN>;
-    };
-	
-    layer_1 {
-        bindings = <
-            &kp GRAVE &kp N1  &kp N2  &kp N3  &kp N4  &kp N5       &kp N6    &kp N7   &kp N8   &kp N9    &kp N0 &kp DEL
-            &trans    &trans &trans &trans &trans &trans           &kp PG_UP &kp HOME &kp UP   &kp END   &trans &trans
-            &trans    &trans &trans &trans &trans &trans           &kp PG_DN &kp LEFT &kp DOWN &kp RIGHT &trans &trans
-            &trans    &trans               &trans &trans           &trans    &trans                      &trans &trans
-        >;
-    };
-
-    layer_2 {
-        bindings = <
-            &trans &kp F1  &kp F2  &kp F3  &kp F4  &kp F5     &trans  &trans    &kp MINUS &kp EQUAL &trans     &trans
-            &trans &kp F6  &kp F7  &kp F8  &kp F9  &kp F10    &trans  &kp LBKT  &kp RBKT  &kp NUBS  &trans     &trans
-            &trans &kp F11 &kp F12 &kp F13 &kp F14 &kp F15    &trans  &kp SEMI  &kp SQT   &trans    &kp QMARK  &kp BSLH
-            &trans &trans                  &trans  &trans     &trans  &trans                        &trans     &trans
-        >;
-    };
-
-    layer_3 {
-        bindings = <
-            &trans &trans &trans &trans &trans &trans      &trans  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3   &bt BT_SEL 4
-            &trans &trans &trans &trans &trans &trans      &trans  &trans        &trans        &trans        &trans         &trans
-            &trans &trans &trans &trans &trans &trans      &trans  &trans        &trans        &trans        &bt BT_CLR_ALL &bt BT_CLR
-            &trans &trans               &trans &trans      &trans  &out OUT_BLE                                    &trans         &trans
-        >;
-    };
-    scroll {
-        status = "reserved";
-    };
-
-    extra2 {
-        status = "reserved";
-    };
-};
 };
